@@ -346,6 +346,8 @@ HTML_TEMPLATE = """<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#db0000" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo-contour-rouge.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
     <title>__FN__ — Le Label Records</title>
     <meta name="description" content="Carte de visite digitale de __FN__, __TITLE__ du Le Label Records (Nîmes). Bouton pour importer la vCard (.vcf) dans les contacts." />
     <style>
