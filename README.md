@@ -35,8 +35,8 @@ cartes/
 ├── christophe-bonnici.vcf      # vCard 4.0 importable
 ├── roxane-gire.vcf
 ├── assets/logo-contour-rouge.svg
-├── assets/apple-touch-icon.png   # icône écran d'accueil iOS (180x180, fond #DB0000 + logo blanc)
-├── assets/icon-rouge.svg         # source SVG de l'icône
+├── assets/apple-touch-icon.png   # icône écran d'accueil iOS (180x180, fond blanc + logo rouge #DB0000)
+├── assets/apple-touch-icon.svg   # source SVG de l'icône
 ├── fonts/*.woff2               # Archivo auto-hébergée
 ├── build.py                    # régénère .svg/.html/.vcf + QR
 ├── make_qr.py                  # régénère seulement les QR codes
