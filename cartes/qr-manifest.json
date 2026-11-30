@@ -1,0 +1,18 @@
+{
+  "christophe-bonnici": {
+    "url": "https://le-label.org/vcard/christophe-bonnici",
+    "svg": "christophe-bonnici-qr.svg",
+    "png": "christophe-bonnici-qr.png",
+    "version": 6,
+    "modules": 49,
+    "error_correction": "H"
+  },
+  "roxane-gire": {
+    "url": "https://le-label.org/vcard/roxane-gire",
+    "svg": "roxane-gire-qr.svg",
+    "png": "roxane-gire-qr.png",
+    "version": 5,
+    "modules": 45,
+    "error_correction": "H"
+  }
+}

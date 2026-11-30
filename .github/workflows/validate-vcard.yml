@@ -23,5 +23,7 @@ jobs:
             echo "== $f"
             python3 .github/scripts/validate_vcard.py "$f"
           done
-      - name: Valider les assets des cartes (SVG, PNG, HTML)
+      - name: Dépendances Python (QR codes)
+        run: pip install -r requirements.txt
+      - name: Valider les assets des cartes (SVG, PNG, HTML, QR)
         run: python3 .github/scripts/validate_assets.py

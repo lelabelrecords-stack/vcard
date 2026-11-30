@@ -33,6 +33,9 @@
       ul.contacts a:hover { text-decoration: underline; }
       .button { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 50px; padding: 0 25px; border: 1px solid var(--red); border-radius: 0; background: var(--red); color: var(--white); font: inherit; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; text-decoration: none; margin-top: 20px; }
       .button:hover { text-decoration: underline; }
+      .qr { display: flex; align-items: center; gap: 16px; margin-top: 20px; padding: 12px; border: 1px solid var(--red); }
+      .qr img { width: 132px; height: 132px; display: block; flex: none; }
+      .qr-cap { margin: 0; font-size: 0.9rem; font-weight: 500; overflow-wrap: anywhere; }
     </style>
   </head>
   <body>
@@ -58,6 +61,10 @@
         <li>Le Label² à la radio : <a href="https://www.rayvox.org/podcastFilter?e=70&t=&l=1">Rayvox</a> (un lundi par mois, 20h, en direct) · <a href="https://raje.fr/programmes/le-label2">Raje Radio</a> (mar. 20h · 102.5 / 90.3 FM) · <a href="https://radioallianceplus.fr/show/le-label-au-carre/">Radio Alliance+</a> (jeu. 19h · 103.2 FM + DAB+)</li>
       </ul>
       <a class="button" href="christophe-bonnici.vcf" download="christophe-bonnici.vcf">Ajouter à mes contacts</a>
+      <div class="qr">
+        <img src="christophe-bonnici-qr.svg" alt="QR code vers la carte de Christophe Bonnici : https://le-label.org/vcard/christophe-bonnici" width="132" height="132" />
+        <p class="qr-cap">QR code vers cette carte :<br /><strong>https://le-label.org/vcard/christophe-bonnici</strong></p>
+      </div>
     </main>
   </body>
 </html>

@@ -36,16 +36,29 @@ cartes/
 ├── roxane-gire.vcf
 ├── assets/logo-contour-rouge.svg
 ├── fonts/*.woff2               # Archivo auto-hébergée
-└── build.py                    # régénère .svg/.html/.vcf
+├── build.py                    # régénère .svg/.html/.vcf + QR
+├── make_qr.py                  # régénère seulement les QR codes
+├── christophe-bonnici-qr.svg/.png  # QR vers le-label.org/vcard/christophe-bonnici
+├── roxane-gire-qr.svg/.png         # QR vers le-label.org/vcard/roxane-gire
+└── qr-manifest.json            # URL embarquée dans chaque QR
 ```
 
-Le bouton **« Ajouter aux contacts — .vcf »** de chaque page HTML génère côté client une vCard 4.0 (CRLF, lignes pliées à 75 octets) et la télécharge : sur smartphone, le `.vcf` s'ouvre dans l'app Contacts pour un import en un geste. Si `cartes/<slug>.jpg` (ou `.png`) est présent, la photo est embarquée dans la vCard (`PHOTO;ENCODING=b`) et affichée sur la carte.
+Le bouton **« Ajouter à mes contacts »** de chaque page HTML pointe directement vers le fichier `.vcf` (vCard 4.0 : CRLF, lignes pliées à 75 octets) : sur smartphone, le téléchargement s'ouvre dans l'app Contacts pour un import en un geste. Si `cartes/<slug>.jpg` (ou `.png`) est présent, la photo est embarquée dans la vCard (`PHOTO;TYPE=JPEG;ENCODING=b`, base64 brut) et affichée sur la carte.
 
 ### Ajouter les photos
 
 1. Déposer `cartes/christophe-bonnici.jpg` et `cartes/roxane-gire.jpg`.
 2. `python3 cartes/build.py` → régénère `.vcf` (avec `PHOTO`), `.svg`, `.html`.
 3. Re-rendre les PNG (2×) depuis les SVG avec n'importe quel rasteriseur SVG (rsvg-convert, Inkscape, sharp…).
+
+## QR codes
+
+Chaque personne a un **QR code** (SVG vectoriel + PNG) qui redirige vers sa carte sur le domaine du site, tracé en **rouge marque `#DB0000`** sur blanc (correction d'erreur H, zone calme de 4 modules) :
+
+- Christophe Bonnici : `https://le-label.org/vcard/christophe-bonnici` → `cartes/christophe-bonnici-qr.svg` / `.png`
+- Roxane Gire : `https://le-label.org/vcard/roxane-gire` → `cartes/roxane-gire-qr.svg` / `.png`
+
+Les QR sont générés par `cartes/make_qr.py` (ou `python3 cartes/build.py`) après `pip install -r requirements.txt` (`qrcode` + `Pillow`), embarqués dans chaque carte SVG/HTML, listés dans `cartes/qr-manifest.json` et vérifiés en CI (couleur `#DB0000`, URL embarquée, présence dans la page et la carte).
 
 ## Hébergement sur Cloudflare Pages
 
@@ -65,4 +78,4 @@ Alternative : servir les cartes sous `https://le-label.org/vcard/` via le projet
 
 `.github/workflows/validate-vcard.yml` valide à chaque PR et push sur `main` :
 - tous les `.vcf` (CRLF, lignes ≤ 75 octets, `BEGIN:VCARD`/`VERSION:4.0`/`FN`/`UID`/`END:VCARD`) via `.github/scripts/validate_vcard.py` ;
-- les assets des cartes (SVG bien formés, PNG valides, références locales des HTML) via `.github/scripts/validate_assets.py`.
+- les assets des cartes (SVG bien formés, PNG valides, références locales des HTML, QR codes `#DB0000` dont le contenu correspond à leur URL `le-label.org`) via `.github/scripts/validate_assets.py`.

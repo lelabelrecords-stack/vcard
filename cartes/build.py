@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Génère les cartes de visite digitales (SVG, HTML) et les fichiers .vcf.
+"""Génère les cartes de visite digitales (SVG, HTML), les fichiers .vcf et les QR codes.
 
-Usage : python3 cartes/build.py
-- cartes/<slug>.svg / .html / .vcf sont régénérés à chaque exécution.
+Usage : python3 cartes/build.py  (pip install -r requirements.txt d'abord)
+- cartes/<slug>.svg / .html / .vcf et <slug>-qr.svg/.png sont régénérés à chaque exécution.
 - Si cartes/<slug>.jpg (ou .png) existe, la photo est embarquée dans le .vcf
   (propriété PHOTO, base64) et affichée sur la carte SVG/HTML.
+- Chaque QR code pointe vers https://le-label.org/vcard/<slug> (rouge #DB0000).
 """
 
 import base64
+import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,11 +61,22 @@ RADIO_LINKS = [
     ("Radio Alliance+", "https://radioallianceplus.fr/show/le-label-au-carre/"),
 ]
 
+SITE_URL = "https://le-label.org"
+QR_RED = "#DB0000"  # rouge marque en capitales (QR en couleur)
+QR_BORDER = 4       # zone calme, en modules
+QR_BOX = 24         # px par module pour le rendu PNG
+
+
+def card_url(slug: str) -> str:
+    """URL publique de la carte d'une personne sur le domaine du site."""
+    return f"{SITE_URL}/vcard/{slug}"
+
+
 COMMON = {
     "org": "Le Label Records",
     "email": "lelabel@le-label.org",
     "adr": ";;8 rue Nationale;N\u00eemes;;30000;France",
-    "url_site": "https://le-label.org",
+    "url_site": SITE_URL,
     "linktree": "https://linktr.ee/le.label",
     "bandcamp": "https://lelabelrecords.bandcamp.com/",
     "note": VERBATIM + " " + RADIO,
@@ -138,9 +152,106 @@ def write_vcf(p: dict) -> None:
     print(f"vcf: {out.name} (photo={'oui' if photo_uri else 'non'})")
 
 
-def logo_inner() -> str:
-    import re
+def generate_qr() -> None:
+    """Régénère les QR codes (SVG vectoriel + PNG) de chaque personne.
 
+    Chaque QR embarque l'URL de la carte sur le domaine du site
+    (https://le-label.org/vcard/<slug>), tracée en rouge marque #DB0000 sur
+    blanc, correction d'erreur H, zone calme de QR_BORDER modules.
+    """
+    try:
+        import qrcode
+    except ImportError:
+        if any(not (CARTES / f"{p['slug']}-qr.svg").exists() for p in PEOPLE):
+            sys.exit("Module 'qrcode' manquant et QR absents : pip install -r requirements.txt")
+        print("qrcode non installé : QR existants conservés")
+        return
+    manifest = {}
+    for p in PEOPLE:
+        url = card_url(p["slug"])
+        qr = qrcode.QRCode(
+            error_correction=qrcode.constants.ERROR_CORRECT_H,
+            box_size=QR_BOX,
+            border=QR_BORDER,
+        )
+        qr.add_data(url)
+        qr.make(fit=True)
+        matrix = qr.get_matrix()
+        n = qr.modules_count
+        if len(matrix) == n:  # get_matrix sans zone calme -> on l'ajoute
+            pad = [False] * (n + 2 * QR_BORDER)
+            matrix = (
+                [pad[:] for _ in range(QR_BORDER)]
+                + [[False] * QR_BORDER + list(row) + [False] * QR_BORDER for row in matrix]
+                + [pad[:] for _ in range(QR_BORDER)]
+            )
+        size = len(matrix)
+        d = "".join(
+            f"M{c} {r}h1v1h-1z"
+            for r, row in enumerate(matrix)
+            for c, v in enumerate(row)
+            if v
+        )
+        svg = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">'
+            f'<rect width="{size}" height="{size}" fill="{WHITE}"/>'
+            f'<path d="{d}" fill="{QR_RED}"/></svg>\n'
+        )
+        svg_path = CARTES / f"{p['slug']}-qr.svg"
+        svg_path.write_text(svg, encoding="utf-8")
+        png_path = CARTES / f"{p['slug']}-qr.png"
+        qr.make_image(fill_color=QR_RED, back_color=WHITE).save(png_path)
+        manifest[p["slug"]] = {
+            "url": url,
+            "svg": svg_path.name,
+            "png": png_path.name,
+            "version": qr.version,
+            "modules": size,
+            "error_correction": "H",
+        }
+        print(f"qr: {svg_path.name} + {png_path.name} -> {url} (v{qr.version}, {size}x{size} modules)")
+    (CARTES / "qr-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print("qr: qr-manifest.json")
+
+
+def qr_svg_parts(slug: str):
+    """viewBox + contenu interne du QR (pour l'inliner dans la carte SVG)."""
+    f = CARTES / f"{slug}-qr.svg"
+    if not f.exists():
+        return None, ""
+    text = f.read_text(encoding="utf-8")
+    m = re.search(r'<svg[^>]*viewBox="([^"]+)"[^>]*>(.*)</svg>', text, re.S)
+    if not m:
+        return None, ""
+    return m.group(1), m.group(2).strip()
+
+
+def qr_svg_block(p: dict) -> str:
+    vb, inner = qr_svg_parts(p["slug"])
+    if not vb:
+        return ""
+    return (
+        f'  <svg x="808" y="1092" width="200" height="200" viewBox="{vb}" '
+        f'xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR code : {card_url(p["slug"])}">'
+        f"{inner}</svg>"
+    )
+
+
+def qr_html_block(p: dict) -> str:
+    if not (CARTES / f"{p['slug']}-qr.svg").exists():
+        return ""
+    url = card_url(p["slug"])
+    return (
+        '      <div class="qr">\n'
+        f'        <img src="{p["slug"]}-qr.svg" alt="QR code vers la carte de {p["fn"]} : {url}" width="132" height="132" />\n'
+        f'        <p class="qr-cap">QR code vers cette carte :<br /><strong>{url}</strong></p>\n'
+        "      </div>"
+    )
+
+
+def logo_inner() -> str:
     logo = (CARTES / "assets" / "logo-contour-rouge.svg").read_text(encoding="utf-8")
     logo = re.sub(r"^\s*<\?xml[^>]*\?>", "", logo)
     return logo.split(">", 1)[1].rsplit("</svg>", 1)[0]
@@ -168,8 +279,9 @@ __TAGLINE__
   <text x="72" y="1082" font-family="Archivo, Helvetica, Arial, sans-serif" font-weight="500" font-size="32" fill="__RED__">__TEL_DISPLAY__</text>
   <text x="72" y="1128" font-family="Archivo, Helvetica, Arial, sans-serif" font-weight="500" font-size="32" fill="__RED__">le-label.org — linktr.ee/le.label</text>
   <text x="72" y="1174" font-family="Archivo, Helvetica, Arial, sans-serif" font-weight="500" font-size="32" fill="__RED__">8 rue Nationale, 30000 Nîmes</text>
-  <rect x="72" y="1196" width="936" height="96" fill="__RED__"/>
-  <text x="540" y="1256" text-anchor="middle" font-family="Archivo Black, Archivo, Helvetica, Arial, sans-serif" font-size="34" letter-spacing="3" fill="__WHITE__">AJOUTER À MES CONTACTS</text>
+  <rect x="72" y="1196" width="680" height="96" fill="__RED__"/>
+  <text x="412" y="1256" text-anchor="middle" font-family="Archivo Black, Archivo, Helvetica, Arial, sans-serif" font-size="34" letter-spacing="3" fill="__WHITE__">AJOUTER À MES CONTACTS</text>
+__QR__
 </svg>
 """
 
@@ -220,6 +332,7 @@ def write_svg(p: dict) -> None:
         .replace("__TITLE_UP__", p["title"].upper())
         .replace("__TEL_DISPLAY__", p["tel_display"])
         .replace("__TAGLINE__", tagline_svg())
+        .replace("__QR__", qr_svg_block(p))
     )
     out = CARTES / f"{p['slug']}.svg"
     out.write_text(svg, encoding="utf-8")
@@ -261,6 +374,9 @@ HTML_TEMPLATE = """<!doctype html>
       ul.contacts a:hover { text-decoration: underline; }
       .button { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 50px; padding: 0 25px; border: 1px solid var(--red); border-radius: 0; background: var(--red); color: var(--white); font: inherit; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; text-decoration: none; margin-top: 20px; }
       .button:hover { text-decoration: underline; }
+      .qr { display: flex; align-items: center; gap: 16px; margin-top: 20px; padding: 12px; border: 1px solid var(--red); }
+      .qr img { width: 132px; height: 132px; display: block; flex: none; }
+      .qr-cap { margin: 0; font-size: 0.9rem; font-weight: 500; overflow-wrap: anywhere; }
     </style>
   </head>
   <body>
@@ -286,6 +402,7 @@ HTML_TEMPLATE = """<!doctype html>
         <li>__RADIO_HTML__</li>
       </ul>
       <a class="button" href="__SLUG__.vcf" download="__SLUG__.vcf">Ajouter à mes contacts</a>
+__QR__
     </main>
   </body>
 </html>
@@ -317,6 +434,7 @@ def write_html(p: dict) -> None:
         .replace("__VERBATIM__", VERBATIM)
         .replace("__NOTE_ESC__", esc(COMMON["note"]))
         .replace("__RADIO_HTML__", radio_html())
+        .replace("__QR__", qr_html_block(p))
     )
     out = CARTES / f"{p['slug']}.html"
     out.write_text(html, encoding="utf-8")
@@ -324,6 +442,7 @@ def write_html(p: dict) -> None:
 
 
 def main() -> None:
+    generate_qr()
     for p in PEOPLE:
         write_vcf(p)
         write_svg(p)
